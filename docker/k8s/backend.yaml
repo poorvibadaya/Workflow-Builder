@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: workflow-builder
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+      - name: backend
+        image: workflow-backend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+        env:
+        - name: DATABASE_URL
+          value: postgresql://postgres:postgres@postgres:5432/workflow_db
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: api-keys
+              key: openai-api-key
+        - name: GOOGLE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: api-keys
+              key: google-api-key
+        - name: SERPAPI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: api-keys
+              key: serpapi-api-key
+        - name: BRAVE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: api-keys
+              key: brave-api-key
+        - name: CHROMA_PERSIST_DIRECTORY
+          value: /app/chroma_db
+        volumeMounts:
+        - name: uploads-storage
+          mountPath: /app/uploads
+        - name: chroma-storage
+          mountPath: /app/chroma_db
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+      volumes:
+      - name: uploads-storage
+        emptyDir: {}
+      - name: chroma-storage
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: workflow-builder
+spec:
+  selector:
+    app: backend
+  ports:
+  - protocol: TCP
+    port: 8000
+    targetPort: 8000
+  type: ClusterIP
+
